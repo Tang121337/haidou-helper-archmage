@@ -1,0 +1,30 @@
+"""海斗小助手大法师版：基于 czgreat/aramhex 二次修改（屏幕识别 + 大法师互刷参考 + 统计数据）。"""
+
+import os as _os
+from pathlib import Path as _Path
+
+__version__ = "1.3.2"
+# 测试包：packaging/build.ps1 -TestTag test.1 打包时临时生成 _build.py，版本号变成「1.1.3-test.1」。
+# 发出去的测试包比正式版 1.1.3 旧，正式版一发就会提示更新；正式发布（GitHub Actions）不生成这个文件
+try:
+    from ._build import TEST_TAG as _TEST_TAG
+    __version__ += f"-{_TEST_TAG}"
+except ImportError:
+    pass
+
+# 根证书：用 lolhex/data/cacert.pem（certifi 的去掉 eMudhra，见 scripts/make_cacert.py）。
+# 放在这里，所有入口（界面、增量更新、命令行）联网前都已生效；用户自己设了 REQUESTS_CA_BUNDLE（公司代理等）就不动
+_CA = _Path(__file__).resolve().parent / "data" / "cacert.pem"
+if _CA.is_file():
+    _os.environ.setdefault("REQUESTS_CA_BUNDLE", str(_CA))
+# 测试版：调试模式（详细日志、三选一和选英雄时自动截图），方便事后查问题。正式版为 False
+BETA = False
+
+UPSTREAM_REPO = "czgreat/aramhex"
+UPSTREAM_HOMEPAGE = f"https://github.com/{UPSTREAM_REPO}"
+GITHUB_REPO = "Tang121337/haidou-helper-archmage"
+DATA_REPO = "czgreat/aramhex-data"
+# 官网服务器地址不在公开源码里，见 official.py
+HOMEPAGE = f"https://github.com/{GITHUB_REPO}"
+RELEASES_PAGE = f"{HOMEPAGE}/releases"
+DATA_HOMEPAGE = f"https://github.com/{DATA_REPO}"

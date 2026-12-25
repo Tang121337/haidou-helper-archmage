@@ -1,0 +1,14 @@
+__pycache__/
+.venv/
+build/
+dist/
+_internal/
+.tools/
+.pytest_cache/
+*.spec.bak
+lolhex/data/bundled.new/
+lolhex/_build.py
+lolhex/_official*
+启动海斗小助手*.bat
+scripts/sync_hexvv_insights.py
+extra_insights.json
