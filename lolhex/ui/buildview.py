@@ -167,6 +167,7 @@ def combos_lines(d: dict, show_win: bool, compact: bool = False) -> list[str]:
 
 
 YIXIAODONG_TITLE = "以小东装备推荐"
+ARCHMAGE_TITLE = "大法师模块"
 
 
 def _strip_creator_prefix(label: str) -> str:
@@ -229,24 +230,95 @@ def custom_builds_lines(
     return out
 
 
-def loop_guide_lines(d: dict, compact: bool = False) -> list[str]:
-    """英雄套路互刷参考（加点要点与门槛）。"""
+def archmage_lines(
+    d: dict,
+    icons,
+    size: int = 24,
+    compact: bool = False,
+    *,
+    include_header: bool = True,
+) -> list[str]:
+    """大法师模块（海斗 4.0 · 47 套互刷总表：加点等级、急速门槛与双套出装）。"""
     g = d.get("loop_guide")
     if not g:
         return []
     accent = "#f0c85a" if compact else "#b7791f"
-    route = escape(str(g.get("route") or ""))
-    combo = escape(str(g.get("combo") or ""))
-    tip = escape(str(g.get("skill_tip") or ""))
-    th = escape(str(g.get("threshold") or ""))
-    if compact:
-        return [
-            f"<b style='color:{accent}'>互刷参考</b> {route} · {combo}",
-            f"　<span style='color:{GRAY}'>加点</span> {tip}　<span style='color:{GRAY}'>门槛</span> {th}",
-        ]
-    return [
-        f"<b style='color:{accent}'>互刷参考</b> <span style='color:{GRAY}'>大法师 / 纯粹主义者 - 术师 / 超负荷</span>",
-        f"　<b>{route}</b> · {combo}",
-        f"　<span style='color:{GRAY}'>加点</span> {tip}",
-        f"　<span style='color:{GRAY}'>门槛</span> {th}",
-    ]
+    green = "#4fd18b" if compact else "#2e9d5b"
+    purple = "#c9a0ff" if compact else "#7a4fd0"
+    red = "#ff7a6b" if compact else "#d0533f"
+    out = (
+        [f"<b style='color:{accent}'>{ARCHMAGE_TITLE}</b> <span style='color:{GRAY}'>海斗 4.0 · 47套互刷总表</span>"]
+        if include_header
+        else []
+    )
+    sets = g.get("sets") or []
+    if not sets:
+        route = escape(str(g.get("route") or ""))
+        combo = escape(str(g.get("combo") or ""))
+        tip = escape(str(g.get("skill_tip") or ""))
+        th = escape(str(g.get("threshold") or ""))
+        if compact:
+            out.append(f"<b style='color:{accent}'>互刷参考</b> {route} · {combo}")
+            out.append(f"　<span style='color:{GRAY}'>加点</span> {tip}　<span style='color:{GRAY}'>门槛</span> {th}")
+        else:
+            out.append(f"　<b>{route}</b> · {combo}")
+            out.append(f"　<span style='color:{GRAY}'>加点</span> {tip}")
+            out.append(f"　<span style='color:{GRAY}'>门槛</span> {th}")
+        return out
+
+    multi = len(sets) > 1
+    for idx, st in enumerate(sets):
+        if idx > 0:
+            out.append(
+                "<span style='color:#4a5368'>──────────────</span>"
+                if compact
+                else "<hr style='border:none;border-top:1px solid #e2e6ee;margin:6px 0'>"
+            )
+        pair = escape(str(st.get("loop_pair") or st.get("route") or ""))
+        skill_tip = escape(str(st.get("skill_tip") or ""))
+        head = f"方案 {idx + 1} · {pair}" if multi else f"互刷 {pair}"
+        if compact:
+            out.append(f"<b style='color:{accent}'>{head}</b> <span style='color:{GRAY}'>加点 {skill_tip}</span>")
+        else:
+            out.append(f"<b style='color:{accent}'>{head}</b>")
+            out.append(f"　<span style='color:{GRAY}'>加点</span>　{skill_tip}")
+
+        solo_haste = st.get("solo_haste")
+        solo_items = st.get("solo_items") or []
+        if solo_haste is not None:
+            if compact:
+                seq = " ".join(item(icons, x, size) for x in solo_items)
+                out.append(f"　<b style='color:{green}'>单大法师 {solo_haste}</b> {seq}")
+            else:
+                seq = " → ".join(item(icons, x, size) for x in solo_items)
+                out.append(f"　<b style='color:{green}'>只有大法师</b>　技能急速 <b>{solo_haste}</b>")
+                if seq:
+                    out.append(f"　　{seq}")
+        else:
+            note = escape(str(st.get("solo_note") or "刷不动（急速堆不够，要再拿术师）"))
+            if compact:
+                out.append(f"　<b style='color:{red}'>单大法师</b> 刷不动（需拿术师）")
+            else:
+                out.append(f"　<b style='color:{red}'>只有大法师</b>　{note}")
+
+        pure_haste = st.get("pure_haste")
+        pure_items = st.get("pure_items") or []
+        if compact:
+            seq = " ".join(item(icons, x, size) for x in pure_items)
+            out.append(f"　<b style='color:{purple}'>大法师+术师 {pure_haste}</b> {seq}")
+        else:
+            seq = " → ".join(item(icons, x, size) for x in pure_items)
+            out.append(f"　<b style='color:{purple}'>大法师 + 术师</b>　技能急速 <b>{pure_haste}</b>")
+            if seq:
+                out.append(f"　　{seq}")
+
+    if not compact:
+        out.append(
+            f"<span style='color:{GRAY}'>只按这两个技能来回放（放一个返另一个 30% 冷却）；急速 = 装备 + 海克斯 + 锻体。</span>"
+        )
+    return out
+
+
+def loop_guide_lines(d: dict, icons=None, size: int = 24, compact: bool = False) -> list[str]:
+    """兼容旧调用：委托给 archmage_lines。"""
+    return archmage_lines(d, icons, size=size, compact=compact, include_header=True)

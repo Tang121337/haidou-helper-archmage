@@ -41,14 +41,16 @@ def test_parse_haste_lines_and_region():
 def test_loop_guides_numeric_thresholds():
     anivia = loop_guides.get_guide("34")
     assert anivia["target_haste"] == 140 and anivia["pure_haste"] == 94
-    jhin = loop_guides.get_guide("202")
-    assert jhin["target_haste"] == 177 and "1 级 W" in jhin["skill_tip"] and "满级 E" in jhin["skill_tip"] and "E/R" in jhin["threshold"]
     fizz = loop_guides.get_guide("105")
-    assert fizz["target_haste"] == 147 and fizz["pure_haste"] == 98
-    naafiri = loop_guides.get_guide("950")
-    assert naafiri["target_haste"] == 100 and naafiri["pure_haste"] == 67
+    assert fizz["target_haste"] == 114 and fizz["pure_haste"] == 77
+    ashe = loop_guides.get_guide("22")
+    assert ashe["target_haste"] == 207 and ashe["pure_haste"] == 135
     mf = loop_guides.get_guide("21")
     assert mf["target_haste"] == 242 and mf["pure_haste"] == 155
+    ekko = loop_guides.get_guide("245")
+    assert ekko["target_haste"] == 297 and ekko["pure_haste"] == 297 and ekko["requires_pure"] is True
+    blitz = loop_guides.get_guide("53")
+    assert blitz["target_haste"] == 220 and blitz["pure_haste"] == 143
 
 
 def test_loop_hud_bar_status_and_measure():
@@ -69,6 +71,14 @@ def test_loop_hud_bar_status_and_measure():
     assert txt == "急速 --/140"
     txt, _, _ = bar._haste_status({"target_haste": None, "threshold": "低门槛爽局"}, 50)
     assert txt == "低门槛爽局"
+
+    ekko = loop_guides.get_guide("245")
+    txt, _, _ = bar._haste_status(ekko, None)
+    assert txt == "急速 --/297（需术师）"
+    txt, _, _ = bar._haste_status(ekko, 200)
+    assert txt == "急速 200/297（差97·需术师）"
+    txt, _, border = bar._haste_status(ekko, 300)
+    assert txt == "急速 300/297（已达标·需术师）" and border.green() > border.red()
 
     bw, bh, title, st = bar._measure_bar("ingame", "艾尼维亚", anivia, 115)
     assert bw >= 480 and bh == 54 and "艾尼维亚" in title and "115/140" in st

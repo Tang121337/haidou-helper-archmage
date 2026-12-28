@@ -67,7 +67,7 @@ def fully_visible(widget):
 @pytest.mark.parametrize("size", [(700, 820), (700, 720), (700, 680), (700, 526), (667, 424)])
 def test_update_visible_without_scrolling(mw, monkeypatch, size):
     mw.resize(*size)
-    mw.tabs.setCurrentIndex(3)
+    mw.tabs.setCurrentIndex(4)
     settle()
     outer = mw.centralWidget()
     assert outer.verticalScrollBar().value() == 0
@@ -82,9 +82,9 @@ def test_default_window_shows_every_setting_without_scrolling(mw):
     """1.1.7：默认窗口大小下设置页一屏放下，不用滚动就能看到最后一项（没有保存按钮，改了就生效）。"""
     mw.resize(700, 820)
     mw.status.setText("<b>状态：</b>客户端<br><b>海克斯识别：</b>待机<br><b>数据：</b>全体 · 16.22 版本")
-    mw.tabs.setCurrentIndex(3)
+    mw.tabs.setCurrentIndex(4)
     settle()
-    form = mw.tabs.widget(3).findChild(QtWidgets.QScrollArea)
+    form = mw.tabs.widget(4).findChild(QtWidgets.QScrollArea)
     assert form.verticalScrollBar().maximum() == 0
     for widget in (mw.set_lang, mw.corner_hint, mw.set_badge, mw.badge_preview, mw.set_usage, mw.rank_input, mw.btn_check):
         fully_visible(widget)
@@ -92,10 +92,10 @@ def test_default_window_shows_every_setting_without_scrolling(mw):
 
 def test_scrolling_form_does_not_move_footer(mw):
     mw.resize(667, 424)
-    mw.tabs.setCurrentIndex(3)
+    mw.tabs.setCurrentIndex(4)
     settle()
     position = mw.btn_check.mapTo(mw, QPoint())
-    form = mw.tabs.widget(3).findChild(QtWidgets.QScrollArea)
+    form = mw.tabs.widget(4).findChild(QtWidgets.QScrollArea)
     bar = form.verticalScrollBar()
     assert bar.maximum() > 0
     bar.setValue(bar.maximum())
@@ -110,7 +110,7 @@ def test_scrolling_form_does_not_move_footer(mw):
     fully_visible(mw.set_lang)
 
 
-@pytest.mark.parametrize("page", [0, 1, 2, 3, 0, 3, 1, 2])
+@pytest.mark.parametrize("page", [0, 1, 2, 3, 4, 0, 4, 1, 2, 3])
 def test_common_hero_controls_stay_visible(mw, page):
     mw.resize(700, 720)
     mw.tabs.setCurrentIndex(page)
@@ -134,7 +134,7 @@ def test_other_pages_keep_long_content_scrollable(mw):
     page = mw.tabs.widget(0)
     assert page.verticalScrollBar().maximum() > 0
     assert mw.centralWidget().verticalScrollBar().maximum() == 0
-    mw.tabs.setCurrentIndex(3)
+    mw.tabs.setCurrentIndex(4)
     settle()
     fully_visible(mw.btn_check)
 
@@ -146,7 +146,7 @@ def test_update_visible_with_real_hero_selected(mw, size):
     mw.engine.set_hero("887")
     mw.refresh()
     assert mw.tab_hero.text()  # 出装页确实有内容
-    mw.tabs.setCurrentIndex(3)
+    mw.tabs.setCurrentIndex(4)
     settle()
     assert mw.centralWidget().verticalScrollBar().value() == 0
     fully_visible(mw.btn_check)
@@ -155,7 +155,7 @@ def test_update_visible_with_real_hero_selected(mw, size):
 def test_long_data_status_does_not_push_update_off_the_right_edge(mw):
     from lolhex.ui.data_status import data_status_html
     mw.resize(667, 424)
-    mw.tabs.setCurrentIndex(3)
+    mw.tabs.setCurrentIndex(4)
     mw.about_data.setText("统计数据：" + data_status_html({
         "dataset": True, "dataset_patch": "16.21", "patch": "16.22",
         "dataset_matches": 1090000, "dataset_snapshot": "2026-10-22T12:00:00+08:00",

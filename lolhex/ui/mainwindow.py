@@ -391,6 +391,8 @@ class MainWindow(QMainWindow):
         w_yxd_scroll.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
         self.tabs.addTab(w_yxd_scroll, buildview.YIXIAODONG_TITLE)
 
+        self.tabs.addTab(self._archmage_tab(), buildview.ARCHMAGE_TITLE)
+
         w2 = _page()
         l2 = QVBoxLayout(w2)
         l2.setContentsMargins(14, 12, 14, 12)
@@ -440,6 +442,82 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self.refresh)
         self.timer.start(1000)
         self.refresh()
+
+    # ---------- 大法师模块 ----------
+
+    def _archmage_tab(self) -> QWidget:
+        """大法师模块独立标签页：双套出装/加点与互刷急速进度条控制。"""
+        s = self.engine.settings
+        self.tab_archmage = QLabel()
+        self.tab_archmage.setTextFormat(Qt.RichText)
+        self.tab_archmage.setWordWrap(True)
+        self.tab_archmage.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.tab_archmage.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        w_am = _page()
+        l_am = QVBoxLayout(w_am)
+        l_am.setContentsMargins(14, 12, 14, 12)
+        l_am.addWidget(self.tab_archmage)
+        scroll = QScrollArea()
+        scroll.setWidget(w_am)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+
+        # 互刷急速进度条设置从「设置」页移入本模块页底固定卡片
+        hud_card = _card("footer")
+        hud_lay = QGridLayout(hud_card)
+        hud_lay.setContentsMargins(14, 9, 14, 9)
+        hud_lay.setVerticalSpacing(6)
+        hud_lay.setHorizontalSpacing(10)
+        hud_lay.setColumnStretch(1, 1)
+
+        hud_title = QLabel("互刷进度条")
+        hud_title.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.set_loop_lock = QCheckBox("锁定位置（开启后鼠标穿透）")
+        self.set_loop_lock.setChecked(bool(s.loop_hud_locked))
+        self.set_loop_lock.setToolTip("未锁定时可在选英雄或对局中直接左键拖动互刷急速进度条，双击或点「重置位置」恢复默认。")
+        self.set_loop_lock.toggled.connect(self._loop_lock_edited)
+        self.btn_loop_reset = QPushButton("重置位置")
+        self.btn_loop_reset.setToolTip("将选英雄和对局中的互刷急速进度条恢复为默认位置。")
+        self.btn_loop_reset.clicked.connect(self._reset_loop_hud)
+        loop_row = QHBoxLayout()
+        loop_row.setSpacing(8)
+        loop_row.addWidget(self.set_loop_lock, 1)
+        loop_row.addWidget(self.btn_loop_reset)
+
+        self.set_loop_opacity = QSlider(Qt.Horizontal)
+        self.set_loop_opacity.setRange(0, 100)
+        self.set_loop_opacity.setValue(int(s.loop_hud_opacity))
+        self.set_loop_opacity.setToolTip("调整互刷急速进度条背景不透明度：0% 为纯文字无底，100% 为完全不透明。")
+        self.loop_opacity_label = QLabel(f"{int(s.loop_hud_opacity)}%")
+        self.loop_opacity_label.setMinimumWidth(38)
+        self.loop_opacity_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.set_loop_opacity.valueChanged.connect(self._loop_opacity_edited)
+        loop_op_row = QHBoxLayout()
+        loop_op_row.setSpacing(8)
+        loop_op_row.addWidget(theme.mark(QLabel("不透明度"), muted=True))
+        loop_op_row.addWidget(self.set_loop_opacity, 1)
+        loop_op_row.addWidget(self.loop_opacity_label)
+
+        loop_box = QVBoxLayout()
+        loop_box.setSpacing(4)
+        loop_box.addLayout(loop_row)
+        loop_box.addLayout(loop_op_row)
+        hud_lay.addWidget(hud_title, 0, 0)
+        hud_lay.addLayout(loop_box, 0, 1)
+
+        if self.overlay is not None and getattr(self.overlay, "add_loop_lock_listener", None) is not None:
+            self.overlay.add_loop_lock_listener(lambda locked: _set_checked_quietly(self.set_loop_lock, locked))
+        if self.overlay is not None and getattr(self.overlay, "loop_hud", None) is not None:
+            self.overlay.loop_hud._on_opacity_changed = self._sync_loop_opacity
+
+        tab = _page()
+        tab_lay = QVBoxLayout(tab)
+        tab_lay.setContentsMargins(1, 1, 1, 10)
+        tab_lay.setSpacing(8)
+        tab_lay.addWidget(scroll, 1)
+        tab_lay.addWidget(hud_card)
+        return tab
 
     # ---------- 设置 ----------
 
@@ -531,33 +609,6 @@ class MainWindow(QMainWindow):
         self.set_usage.setToolTip("开着时：联网时带一个随机编号（和账号、硬件无关），用来统计有多少人在用；\n"
                                   "排查问题时开发者可能请这台电脑上传运行日志，上传前去掉游戏账号名和电脑用户名。\n"
                                   "关掉就都不发。")
-        self.set_loop_lock = QCheckBox("锁定位置（开启后鼠标穿透）")
-        self.set_loop_lock.setChecked(bool(s.loop_hud_locked))
-        self.set_loop_lock.setToolTip("未锁定时可在选英雄或对局中直接左键拖动互刷急速进度条，双击或点「重置位置」恢复默认。")
-        self.btn_loop_reset = QPushButton("重置位置")
-        self.btn_loop_reset.setToolTip("将选英雄和对局中的互刷急速进度条恢复为默认位置。")
-        self.btn_loop_reset.clicked.connect(self._reset_loop_hud)
-        loop_row = QHBoxLayout()
-        loop_row.setSpacing(8)
-        loop_row.addWidget(self.set_loop_lock, 1)
-        loop_row.addWidget(self.btn_loop_reset)
-        self.set_loop_opacity = QSlider(Qt.Horizontal)
-        self.set_loop_opacity.setRange(0, 100)
-        self.set_loop_opacity.setValue(int(s.loop_hud_opacity))
-        self.set_loop_opacity.setToolTip("调整互刷急速进度条背景不透明度：0% 为纯文字无底，100% 为完全不透明。")
-        self.loop_opacity_label = QLabel(f"{int(s.loop_hud_opacity)}%")
-        self.loop_opacity_label.setMinimumWidth(38)
-        self.loop_opacity_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.set_loop_opacity.valueChanged.connect(self._loop_opacity_edited)
-        loop_op_row = QHBoxLayout()
-        loop_op_row.setSpacing(8)
-        loop_op_row.addWidget(theme.mark(QLabel("不透明度"), muted=True))
-        loop_op_row.addWidget(self.set_loop_opacity, 1)
-        loop_op_row.addWidget(self.loop_opacity_label)
-        loop_box = QVBoxLayout()
-        loop_box.setSpacing(4)
-        loop_box.addLayout(loop_row)
-        loop_box.addLayout(loop_op_row)
 
         g.addWidget(label("游戏语言"), 0, 0)
         g.addWidget(self.set_lang, 0, 1, 1, 2)
@@ -579,17 +630,10 @@ class MainWindow(QMainWindow):
         # 改了就生效、马上写进设置文件
         for combo in (self.set_lang, self.set_corner, self.set_badge):
             combo.currentIndexChanged.connect(self._settings_edited)
-        for box in (self.set_data, self.set_usage, self.set_loop_lock):
+        for box in (self.set_data, self.set_usage):
             box.toggled.connect(self._settings_edited)
         self.set_auto.toggled.connect(self._autostart_edited)
         self.set_hotkey.keySequenceChanged.connect(self._hotkey_edited)
-
-        g.addWidget(label("互刷进度条"), 9, 0)
-        g.addLayout(loop_box, 9, 1, 1, 2)
-        if self.overlay is not None and getattr(self.overlay, "add_loop_lock_listener", None) is not None:
-            self.overlay.add_loop_lock_listener(lambda locked: _set_checked_quietly(self.set_loop_lock, locked))
-        if self.overlay is not None and getattr(self.overlay, "loop_hud", None) is not None:
-            self.overlay.loop_hud._on_opacity_changed = self._sync_loop_opacity
 
         # 我的水平：和上面的设置项排成一样的一行
         rrow = QHBoxLayout()
@@ -602,11 +646,11 @@ class MainWindow(QMainWindow):
         self.btn_rank.clicked.connect(self._query_rank)
         rrow.addWidget(self.rank_input, 1)
         rrow.addWidget(self.btn_rank)
-        g.addWidget(label("我的水平"), 10, 0)
-        g.addLayout(rrow, 10, 1, 1, 2)
+        g.addWidget(label("我的水平"), 9, 0)
+        g.addLayout(rrow, 9, 1, 1, 2)
         self.rank_result = QLabel()
         self.rank_result.setWordWrap(True)
-        g.addWidget(self.rank_result, 11, 1, 1, 2)
+        g.addWidget(self.rank_result, 10, 1, 1, 2)
         self._show_rank(s.my_rank)
         self._rank_worker = None
         outer.addStretch(1)
@@ -1016,6 +1060,18 @@ class MainWindow(QMainWindow):
         if tray is not None:  # 托盘菜单的勾跟着变
             tray.sync_autostart()
 
+    def _loop_lock_edited(self, on: bool):
+        s = self.engine.settings
+        locked = bool(on)
+        if s.loop_hud_locked == locked:
+            return
+        s.loop_hud_locked = locked
+        if self.overlay is not None and getattr(self.overlay, "loop_hud", None) is not None:
+            self.overlay.loop_hud.sync_lock()
+        if self.overlay is not None and getattr(self.overlay, "_dispatch_loop_lock", None) is not None:
+            self.overlay._dispatch_loop_lock(s.loop_hud_locked)
+        self._write_settings()
+
     def _loop_opacity_edited(self, value: int):
         val = max(0, min(100, int(value)))
         self.loop_opacity_label.setText(f"{val}%")
@@ -1063,13 +1119,6 @@ class MainWindow(QMainWindow):
             self.engine.store.check_updates = s.check_data_updates  # 马上生效，不用重开
         s.overlay_corner = "top-right" if self.set_corner.currentIndex() == 0 else "top-left"
         s.badge_position = self.set_badge.currentData() or "top"
-        loop_lock_changed = hasattr(self, "set_loop_lock") and s.loop_hud_locked != self.set_loop_lock.isChecked()
-        if loop_lock_changed:
-            s.loop_hud_locked = self.set_loop_lock.isChecked()
-            if self.overlay is not None and getattr(self.overlay, "loop_hud", None) is not None:
-                self.overlay.loop_hud.sync_lock()
-            if self.overlay is not None and getattr(self.overlay, "_dispatch_loop_lock", None) is not None:
-                self.overlay._dispatch_loop_lock(s.loop_hud_locked)
         lang = self.set_lang.currentData() or "zh_CN"
         if lang != s.game_lang:
             self.engine.set_game_lang(lang)
@@ -1378,10 +1427,12 @@ class MainWindow(QMainWindow):
             self._panel_hero = key
             self.tab_hero.setText(self._hero_html(d, show_win))
             self.tab_yxd.setText(self._yxd_html(d))
+            self.tab_archmage.setText(self._archmage_html(d))
         elif not d:
             self._panel_hero = None
             self.tab_hero.setText("<span style='color:#777'>还没有选英雄</span>")
             self.tab_yxd.setText("<span style='color:#777'>还没有选英雄</span>")
+            self.tab_archmage.setText("<span style='color:#777'>还没有选英雄</span>")
         self._render_offer(snap.get("evaluation"), show_win,
                            (snap.get("offer") or {}).get("pending_columns"))
 
@@ -1391,7 +1442,6 @@ class MainWindow(QMainWindow):
         sk = buildview.skills_line(d, show_win)
         if sk:
             out.append(sk)
-        out.extend(buildview.loop_guide_lines(d))
         top = [a for a in d.get("augments", []) if a.get("delta") is not None and a.get("sample") != "low"]
         top.sort(key=lambda a: -a["delta"])
         if top:
@@ -1408,6 +1458,13 @@ class MainWindow(QMainWindow):
         if not lines:
             return (f"<span style='color:#777'>当前英雄暂无「{buildview.YIXIAODONG_TITLE}」"
                     f"（已收录 {len(custom_builds.CUSTOM_BUILDS)} 位英雄）</span>")
+        return "".join(line if line.startswith("<hr") else f"<p style='margin:0 0 5px 0'>{line}</p>" for line in lines)
+
+    def _archmage_html(self, d) -> str:
+        lines = buildview.archmage_lines(d, self.engine.icons, size=26, include_header=True)
+        if not lines:
+            return (f"<span style='color:#777'>当前英雄暂无「{buildview.ARCHMAGE_TITLE}」互刷方案"
+                    f"（已收录 {len(loop_guides.HERO_LOOP_SETS)} 位英雄 / {loop_guides.TOTAL_SETS} 套）</span>")
         return "".join(line if line.startswith("<hr") else f"<p style='margin:0 0 5px 0'>{line}</p>" for line in lines)
 
     def _render_offer(self, ev, show_win, pending=None):

@@ -221,7 +221,7 @@ def test_mainwindow_separates_yxd_tab(tmp_path, monkeypatch):
         timer.stop()
     try:
         titles = [window.tabs.tabText(i) for i in range(window.tabs.count())]
-        assert titles == ["出装与加点", "以小东装备推荐", "海克斯选择", "设置"]
+        assert titles == ["出装与加点", "以小东装备推荐", "大法师模块", "海克斯选择", "设置"]
 
         # 未选英雄时两个标签页均提示未选英雄
         window.show()
@@ -253,7 +253,7 @@ def test_mainwindow_separates_yxd_tab(tmp_path, monkeypatch):
             app.processEvents()
         assert window.tabs.widget(1).verticalScrollBar().maximum() > 0
         assert window.centralWidget().verticalScrollBar().maximum() == 0
-        window.tabs.setCurrentIndex(3)
+        window.tabs.setCurrentIndex(4)
         for _ in range(5):
             app.processEvents()
         assert window.btn_check.isVisible()

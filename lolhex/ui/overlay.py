@@ -732,13 +732,17 @@ class LoopHudBar(_Layer):
     def _haste_status(guide: dict, cur: int | None) -> tuple[str, QColor, QColor]:
         """返回 (右侧文字, 右侧文字色, 边框色)。"""
         target = guide.get("target_haste")
+        req_pure = bool(guide.get("requires_pure"))
         if target is None:
             return ("低门槛爽局", QColor(240, 200, 90), QColor(240, 200, 90, 225))
         if cur is None:
-            return (f"急速 --/{target}", QColor(240, 200, 90), QColor(255, 118, 130, 225))
+            txt = f"急速 --/{target}（需术师）" if req_pure else f"急速 --/{target}"
+            return (txt, QColor(240, 200, 90), QColor(255, 118, 130, 225))
         if cur >= target:
-            return (f"急速 {cur}/{target}（已达标）", QColor(95, 211, 141), QColor(95, 211, 141, 235))
-        return (f"急速 {cur}/{target}（差{target - cur}）", QColor(255, 140, 102), QColor(255, 118, 130, 225))
+            tag = "已达标·需术师" if req_pure else "已达标"
+            return (f"急速 {cur}/{target}（{tag}）", QColor(95, 211, 141), QColor(95, 211, 141, 235))
+        tag = f"差{target - cur}·需术师" if req_pure else f"差{target - cur}"
+        return (f"急速 {cur}/{target}（{tag}）", QColor(255, 140, 102), QColor(255, 118, 130, 225))
 
     def _measure_bar(self, mode: str, hero_name: str, guide: dict, cur: int | None) -> tuple[int, int, str, str]:
         f_title = QFont("Microsoft YaHei UI", 11 if mode == "client" else 10, QFont.Bold)
@@ -1159,8 +1163,12 @@ class ControlPanel(QWidget):
         self.btn_tab_yxd = QPushButton(buildview.YIXIAODONG_TITLE)
         self.btn_tab_yxd.setCursor(Qt.PointingHandCursor)
         self.btn_tab_yxd.clicked.connect(lambda: self._set_build_tab("yxd"))
+        self.btn_tab_archmage = QPushButton(buildview.ARCHMAGE_TITLE)
+        self.btn_tab_archmage.setCursor(Qt.PointingHandCursor)
+        self.btn_tab_archmage.clicked.connect(lambda: self._set_build_tab("archmage"))
         tab_lay.addWidget(self.btn_tab_std, 1)
         tab_lay.addWidget(self.btn_tab_yxd, 1)
+        tab_lay.addWidget(self.btn_tab_archmage, 1)
         self._sync_tab_buttons()
         self.tab_bar.hide()
         self.info = QLabel()
@@ -1576,12 +1584,12 @@ class ControlPanel(QWidget):
         log.info("%s，游戏按钮不再固定显示", why)
 
     def _sync_tab_buttons(self) -> None:
-        is_yxd = self._build_tab == "yxd"
-        self.btn_tab_std.setStyleSheet(self.TAB_BTN_INACTIVE if is_yxd else self.TAB_BTN_ACTIVE)
-        self.btn_tab_yxd.setStyleSheet(self.TAB_BTN_ACTIVE if is_yxd else self.TAB_BTN_INACTIVE)
+        self.btn_tab_std.setStyleSheet(self.TAB_BTN_ACTIVE if self._build_tab == "standard" else self.TAB_BTN_INACTIVE)
+        self.btn_tab_yxd.setStyleSheet(self.TAB_BTN_ACTIVE if self._build_tab == "yxd" else self.TAB_BTN_INACTIVE)
+        self.btn_tab_archmage.setStyleSheet(self.TAB_BTN_ACTIVE if self._build_tab == "archmage" else self.TAB_BTN_INACTIVE)
 
     def _set_build_tab(self, tab: str) -> None:
-        self._build_tab = "yxd" if tab == "yxd" else "standard"
+        self._build_tab = tab if tab in ("yxd", "archmage") else "standard"
         self._sync_tab_buttons()
         if self.expanded and self._last_snap is not None:
             self._render_info(self._last_snap)
@@ -1614,11 +1622,21 @@ class ControlPanel(QWidget):
         self._set_candidates(snap.get("candidates") or [])
 
         has_yxd = bool(d and d.get("custom_builds"))
-        if not has_yxd and self._build_tab != "standard":
+        has_archmage = bool(d and d.get("loop_guide"))
+        has_extra = has_yxd or has_archmage
+        if (self._build_tab == "yxd" and not has_yxd) or (self._build_tab == "archmage" and not has_archmage):
             self._build_tab = "standard"
             self._sync_tab_buttons()
-        tab_bar_changed = self.tab_bar.isVisible() != has_yxd
-        self.tab_bar.setVisible(has_yxd)
+        tab_bar_changed = (
+            self.tab_bar.isVisible() != has_extra
+            or self.btn_tab_yxd.isVisible() != has_yxd
+            or self.btn_tab_archmage.isVisible() != has_archmage
+            or self.loop_lock_btn.isVisible() != has_archmage
+        )
+        self.btn_tab_yxd.setVisible(has_yxd)
+        self.btn_tab_archmage.setVisible(has_archmage)
+        self.tab_bar.setVisible(has_extra)
+        self.loop_lock_btn.setVisible(has_archmage)
 
         parts = []
         cs = snap.get("champ_select")
@@ -1647,13 +1665,22 @@ class ControlPanel(QWidget):
                         show_augments=True,
                     )
                 )
+            elif has_archmage and self._build_tab == "archmage":
+                parts.extend(
+                    buildview.archmage_lines(
+                        d,
+                        self.engine.icons,
+                        size=22,
+                        compact=True,
+                        include_header=False,
+                    )
+                )
             else:
                 parts.extend(buildview.lines(d, self.engine.icons, show_win, size=22, compact=True))
                 parts.extend(buildview.styles_lines(d, self.engine.icons, show_win, size=20, compact=True))
                 sk = buildview.skills_line(d, show_win)
                 if sk:
                     parts.append(sk)
-                parts.extend(buildview.loop_guide_lines(d, compact=True))
                 top = [a for a in d.get("augments", []) if a.get("delta") is not None and a.get("sample") != "low"]
                 top.sort(key=lambda a: -a["delta"])
                 if top:

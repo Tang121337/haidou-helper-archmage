@@ -167,6 +167,18 @@ def hero_panel(store, hero_key, k: int = 300, *, allow_network: bool = True) -> 
                 "rows": rows,
                 "augments": cb_augs,
             })
+    raw_loop = loop_guides.get_guide(hid)
+    resolved_loop = None
+    if raw_loop:
+        resolved_sets = [
+            {
+                **st,
+                "solo_items": [item(i) for i in st.get("solo_items") or []],
+                "pure_items": [item(i) for i in st.get("pure_items") or []],
+            }
+            for st in raw_loop.get("sets") or []
+        ]
+        resolved_loop = {**raw_loop, "sets": resolved_sets}
     return {
         "hero": store.heroes.get(hid),
         "rank": {**rank, "total": n_heroes},
@@ -182,5 +194,5 @@ def hero_panel(store, hero_key, k: int = 300, *, allow_network: bool = True) -> 
         "item_stats": item_stats,
         "combos": combos, "styles": styles,
         "insights_meta": insights_meta, "insights_revision": ins_rev,
-        "loop_guide": loop_guides.get_guide(hid),
+        "loop_guide": resolved_loop,
     }
