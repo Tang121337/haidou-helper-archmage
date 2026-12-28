@@ -22,9 +22,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $pyExe = (Get-Command python).Source
+          $basePython = (python -c 'import sys; print(sys.base_prefix)').Trim()
+          $env:PATH = @((Split-Path $pyExe), $basePython, (Join-Path $env:SystemRoot 'System32'), $env:SystemRoot) -join ';'
+          $env:PYTHONPATH = $null
           Push-Location packaging
           try {
-            python -m PyInstaller lolhex.spec --clean --noconfirm --distpath ..\build\dist --workpath ..\build\work
+            & $pyExe -m PyInstaller lolhex.spec --clean --noconfirm --distpath ..\build\dist --workpath ..\build\work
             if ($LASTEXITCODE) { throw 'PyInstaller 打包失败' }
           } finally { Pop-Location }
       - name: GUI 与 OCR 自检
