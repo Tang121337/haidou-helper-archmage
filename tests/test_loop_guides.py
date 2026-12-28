@@ -126,7 +126,7 @@ def test_chart_spot_checks():
         "17": ("W/R", "W 点满、R 点满", 427, 246, False),
         "245": ("W/R", "W 1级、R 点满", 297, 297, True),
         "81": ("E/R", "E 1级、R 点满", 421, 421, True),
-        "89": ("Q/W", "Q 点满、W 点满", 200, 131, False),
+        "89": ("Q/E", "Q 点满、E 点满", 200, 131, False),
         "131": ("Q/W", "Q 1级、W 点满", 211, 138, False),
     }
     for hid, (route, skill_tip, target, pure, req_pure) in cases.items():
@@ -137,6 +137,12 @@ def test_chart_spot_checks():
         assert g["target_haste"] == target, hid
         assert g["pure_haste"] == pure, hid
         assert g["requires_pure"] is req_pure, hid
+
+    # 凛冬之临统一为 3119（非末日寒冬 3121）
+    for hid in ("121", "98", "111", "89"):
+        st = loop_guides.get_sets(hid)[0]
+        assert "3119" in st["solo_items"] and "3119" in st["pure_items"], hid
+        assert "3121" not in st["solo_items"] and "3121" not in st["pure_items"], hid
 
 
 def test_evaluate_triggers_loop_tip_only_on_matching_hero_and_augment(tmp_path):
