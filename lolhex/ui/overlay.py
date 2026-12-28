@@ -253,17 +253,15 @@ class BadgeLayer(_Layer):
         factor = _unit(self.target_h) / self._scale()
         below = snap.get("settings", {}).get("badge_position") == "bottom"
         for r, label, color, lines, badge, hint_rect, cx, y0, yc in self._badge_layout(snap):
-            lt = r.get("loop_tip") if not r.get("item_hint") else None
-            lt_rect = self._loop_tip_rect(lt, cx, y0, yc, badge, below) if lt else None
             region = QRegion()
-            for bounds in (badge, hint_rect, lt_rect):
+            for bounds in (badge, hint_rect):
                 if bounds is not None:
                     logical = QRectF(bounds.x()*factor, bounds.y()*factor,
                                      bounds.width()*factor, bounds.height()*factor)
                     region |= logical.toAlignedRect().adjusted(-2, -2, 2, 2)
             hint = r.get("item_hint")
             hint_win = snap.get("settings", {}).get("show_winrate", True) if hint else None
-            visual = (label, color.rgba(), lines, hint, hint_win, badge, hint_rect, lt, lt_rect)
+            visual = (label, color.rgba(), lines, hint, hint_win, badge, hint_rect)
             cards[r["index"]] = (copy.deepcopy(visual), region)
         previous = self._painted
         self._painted = (copy.deepcopy(geometry), cards)
@@ -398,11 +396,6 @@ class BadgeLayer(_Layer):
             if hint:
                 self._paint_item_hint(p, hint, hr, fm_small, show_win)
                 drawn.append(hr)
-            elif r.get("loop_tip"):
-                lt = r["loop_tip"]
-                lr = self._loop_tip_rect(lt, cx, y0, yc, rect, below)
-                self._paint_loop_tip(p, lt, lr, fm_small)
-                drawn.append(lr)
         p.end()
         self._publish(drawn, unit)
 
@@ -477,55 +470,6 @@ class BadgeLayer(_Layer):
                      else QColor(95, 211, 141) if delta > 0 else QColor(255, 122, 107))
             p.drawText(QRect(x + width - stat_w, y + 2, stat_w, 18), Qt.AlignRight,
                        fm.elidedText(stat, Qt.ElideRight, stat_w))
-
-    @staticmethod
-    def _wrap_text(text: str, fm: QFontMetrics, max_w: int, max_lines: int = 3) -> list[str]:
-        if max_w <= 0 or not text:
-            return []
-        lines: list[str] = []
-        cur = ""
-        for ch in text:
-            cand = cur + ch
-            if cur and fm.horizontalAdvance(cand) > max_w:
-                lines.append(cur)
-                if len(lines) >= max_lines:
-                    lines[-1] = fm.elidedText(lines[-1] + ch, Qt.ElideRight, max_w)
-                    return lines
-                cur = ch
-            else:
-                cur = cand
-        if cur:
-            lines.append(cur)
-        return lines
-
-    def _loop_tip_lines(self, tip: dict, fm: QFontMetrics, text_w: int) -> tuple[str, list[str]]:
-        head = fm.elidedText(f"互刷 · {tip['route']} {tip['combo']}", Qt.ElideRight, max(20, text_w))
-        body = (self._wrap_text(f"加点：{tip['skill_tip']}", fm, text_w, max_lines=3)
-                + self._wrap_text(f"门槛：{tip['threshold']}", fm, text_w, max_lines=3))
-        return head, body
-
-    def _loop_tip_rect(self, tip: dict, cx, y0, yc, badge, badge_below) -> QRect:
-        title_bottom = int(2 * yc - y0 + 4)
-        bottom = badge.y() - 6 if badge_below else int(yc + BOTTOM_EDGE - 8)
-        fm = QFontMetrics(QFont("Microsoft YaHei UI", 9), self)
-        width = max(badge.width(), 200)
-        _, body = self._loop_tip_lines(tip, fm, width - 2 * HINT_PAD)
-        height = HINT_HEAD_H + 16 * len(body) + 6
-        top = int(y0 - 4 - height) if badge_below else max(title_bottom, bottom - height)
-        return QRect(int(cx - width / 2), top, int(width), int(height))
-
-    def _paint_loop_tip(self, p: QPainter, tip: dict, rect: QRect, fm: QFontMetrics) -> None:
-        p.setPen(QPen(QColor(231, 195, 90, 210), 1))
-        p.setBrush(QColor(22, 18, 12, 232))
-        p.drawRoundedRect(rect, 6, 6)
-        x, text_w = rect.x() + HINT_PAD, rect.width() - 2 * HINT_PAD
-        head, body = self._loop_tip_lines(tip, fm, text_w)
-        p.setPen(QColor(240, 200, 90))
-        p.drawText(QRect(x, rect.y() + 4, text_w, 18), Qt.AlignLeft, head)
-        p.setPen(QColor(230, 232, 238))
-        for i, line in enumerate(body):
-            p.drawText(QRect(x, rect.y() + HINT_HEAD_H + 16 * i, text_w, 16), Qt.AlignLeft, line)
-
 
 def _cursor_phys(scale: float) -> tuple[int, int]:
     """返回鼠标当前屏幕物理像素坐标。"""
@@ -745,22 +689,12 @@ class LoopHudBar(_Layer):
         return (f"急速 {cur}/{target}（{tag}）", QColor(255, 140, 102), QColor(255, 118, 130, 225))
 
     def _measure_bar(self, mode: str, hero_name: str, guide: dict, cur: int | None) -> tuple[int, int, str, str]:
-        f_title = QFont("Microsoft YaHei UI", 11 if mode == "client" else 10, QFont.Bold)
-        f_sub = QFont("Microsoft YaHei UI", 9)
-        fm_t, fm_s = QFontMetrics(f_title, self), QFontMetrics(f_sub, self)
-        title = f"{hero_name} · 互刷 {guide['route']}（{guide['combo']}）"
+        f_stat = QFont("Microsoft YaHei UI", 10, QFont.Bold)
+        fm = QFontMetrics(f_stat, self)
         status_txt, _, _ = self._haste_status(guide, cur)
-        top_w = 20 + fm_t.horizontalAdvance(title) + 28 + fm_t.horizontalAdvance(status_txt)
-        if mode == "client":
-            sub_w = fm_s.horizontalAdvance(f"加点：{guide['skill_tip']}  |  门槛：{guide['threshold']}")
-            bar_w = max(520, min(740, max(top_w, sub_w) + 34))
-            bar_h = 56
-        else:
-            sub_w = (fm_s.horizontalAdvance(f"加点：{guide['skill_tip']}")
-                     + 24 + fm_s.horizontalAdvance(f"门槛：{guide['threshold']}"))
-            bar_w = max(480, min(680, max(top_w, sub_w) + 32))
-            bar_h = 54
-        return int(bar_w), int(bar_h), title, status_txt
+        bar_w = max(160, min(340, int(round(14 + 15 + fm.horizontalAdvance(status_txt) + 18))))
+        bar_h = 32
+        return int(bar_w), int(bar_h), "", status_txt
 
     def update_from(self, snap: dict, rect, hwnd: int, *, mode: str) -> None:
         hid = snap.get("hero_id")
@@ -812,11 +746,10 @@ class LoopHudBar(_Layer):
         unit = getattr(self, "_canvas_unit", 1.0)
         k = unit / self._scale()
         w = max(120.0, self.width() / k)
-        h = max(44.0, self.height() / k)
+        h = max(28.0, self.height() / k)
         p.scale(k, k)
 
         guide = self._guide
-        mode = self._mode
         status_txt, status_col, border_col = self._haste_status(guide, self._cur_haste)
         opacity = self._opacity()
         bg_alpha = int(round(255 * opacity / 100.0))
@@ -829,7 +762,7 @@ class LoopHudBar(_Layer):
 
         pad_x = 14.0
         # 矢量闪电图标（不依赖系统 emoji 字体）
-        bolt_x, bolt_y = pad_x + 1.0, 10.5 if mode == "client" else 9.5
+        bolt_x, bolt_y = pad_x + 1.0, (h - 15.0) / 2.0
         bolt = QPolygonF([
             QPoint(int(bolt_x + 6), int(bolt_y)),
             QPoint(int(bolt_x), int(bolt_y + 8)),
@@ -842,37 +775,13 @@ class LoopHudBar(_Layer):
         p.setBrush(QColor(240, 200, 90))
         p.drawPolygon(bolt)
 
-        f_title = QFont("Microsoft YaHei UI", 11 if mode == "client" else 10, QFont.Bold)
-        f_sub = QFont("Microsoft YaHei UI", 9)
-        fm_t, fm_s = QFontMetrics(f_title, self), QFontMetrics(f_sub, self)
-        title_txt = f"{self._hero_name} · 互刷 {guide['route']}（{guide['combo']}）"
-        stat_w = fm_t.horizontalAdvance(status_txt) + 4
-        left_w = max(40.0, w - 2 * pad_x - 16 - stat_w - 12)
-        p.setFont(f_title)
-        p.setPen(QColor(238, 242, 246))
-        p.drawText(QRectF(pad_x + 15, 6, left_w, 22), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm_t.elidedText(title_txt, Qt.ElideRight, int(left_w)))
+        f_stat = QFont("Microsoft YaHei UI", 10, QFont.Bold)
+        fm = QFontMetrics(f_stat, self)
+        text_w = max(40.0, w - 2 * pad_x - 15)
+        p.setFont(f_stat)
         p.setPen(status_col)
-        p.drawText(QRectF(w - pad_x - stat_w, 6, stat_w, 22), Qt.AlignRight | Qt.AlignVCenter, status_txt)
-
-        p.setFont(f_sub)
-        sub_y = 30.0 if mode == "client" else 28.0
-        if mode == "client":
-            full_sub = f"加点：{guide['skill_tip']}  |  门槛：{guide['threshold']}"
-            p.setPen(QColor(210, 218, 224))
-            p.drawText(QRectF(pad_x, sub_y, w - 2 * pad_x, 20), Qt.AlignLeft | Qt.AlignVCenter,
-                       fm_s.elidedText(full_sub, Qt.ElideRight, int(w - 2 * pad_x)))
-        else:
-            th_txt = f"门槛：{guide['threshold']}"
-            th_w = min((w - 2 * pad_x) * 0.52, fm_s.horizontalAdvance(th_txt) + 4)
-            tip_w = max(40.0, w - 2 * pad_x - th_w - 12)
-            tip_txt = f"加点：{guide['skill_tip']}"
-            p.setPen(QColor(235, 206, 134))
-            p.drawText(QRectF(pad_x, sub_y, tip_w, 20), Qt.AlignLeft | Qt.AlignVCenter,
-                       fm_s.elidedText(tip_txt, Qt.ElideRight, int(tip_w)))
-            p.setPen(QColor(175, 184, 194))
-            p.drawText(QRectF(w - pad_x - th_w, sub_y, th_w, 20), Qt.AlignRight | Qt.AlignVCenter,
-                       fm_s.elidedText(th_txt, Qt.ElideRight, int(th_w)))
+        p.drawText(QRectF(pad_x + 15, 0, text_w, h), Qt.AlignLeft | Qt.AlignVCenter,
+                   fm.elidedText(status_txt, Qt.ElideRight, int(text_w)))
         p.end()
         self._publish([QRect(0, 0, int(w), int(h))], k)
 
@@ -1650,9 +1559,6 @@ class ControlPanel(QWidget):
             pk = recommend.pentakill_text(ev.get("pentakill")) if not waiting else ""
             if pk:
                 parts.append(f"<span style='color:#c9a0ff'>{escape(pk)}</span>")
-            loop_banner = loop_guides.format_offer_banner(ev.get("loop_tip"), html_out=True) if not waiting else ""
-            if loop_banner:
-                parts.append(f"<span style='color:#f0c85a'>{loop_banner}</span>")
         if d:
             if has_yxd and self._build_tab == "yxd":
                 parts.extend(

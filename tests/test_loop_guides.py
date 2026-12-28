@@ -305,7 +305,7 @@ def test_overlay_separates_archmage_tab(tmp_path, monkeypatch):
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")
     from lolhex.config import Settings
     from lolhex.engine import Engine
-    from lolhex.ui.overlay import ControlPanel
+    from lolhex.ui.overlay import BadgeLayer, ControlPanel
 
     monkeypatch.setattr(Engine, "_prefetch_hero", lambda *a: None)
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -338,6 +338,17 @@ def test_overlay_separates_archmage_tab(tmp_path, monkeypatch):
         assert not panel.loop_lock_btn.isHidden()
         assert "核心三件" in panel.info.text()
         assert "互刷参考" not in panel.info.text() and "E 2级、R 2级" not in panel.info.text()
+
+        # 游戏内浮窗不再弹出「互刷提醒」，卡片标签层也不绘制互刷提醒框
+        assert not hasattr(BadgeLayer, "_paint_loop_tip")
+        snap = engine.snapshot()
+        snap["evaluation"] = {
+            "advice": "首选大法师",
+            "slots": [],
+            "loop_tip": loop_guides.build_offer_tip("22", ["2087"]),
+        }
+        panel.update_from(snap)
+        assert "互刷提醒" not in panel.info.text()
 
         # 切换到「大法师模块」视图
         panel.btn_tab_archmage.click()

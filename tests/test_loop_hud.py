@@ -81,9 +81,9 @@ def test_loop_hud_bar_status_and_measure():
     assert txt == "急速 300/297（已达标·需术师）" and border.green() > border.red()
 
     bw, bh, title, st = bar._measure_bar("ingame", "艾尼维亚", anivia, 115)
-    assert bw >= 480 and bh == 54 and "艾尼维亚" in title and "115/140" in st
-    cw, ch, _, cst = bar._measure_bar("client", "艾尼维亚", anivia, 0)
-    assert cw >= 520 and ch == 56 and "0/140" in cst
+    assert 160 <= bw <= 340 and bh == 32 and title == "" and st == "急速 115/140（差25）"
+    cw, ch, ctitle, cst = bar._measure_bar("client", "艾尼维亚", anivia, 0)
+    assert 160 <= cw <= 340 and ch == 32 and ctitle == "" and cst == "急速 0/140（差140）"
 
 
 def test_loop_hud_bar_default_drag_save_reset_and_lock(tmp_path, monkeypatch):
