@@ -1,0 +1,70 @@
+name: 构建便携版
+
+on:
+  workflow_dispatch:
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  build-portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: 安装构建依赖
+        run: python -m pip install -r requirements-build.txt
+      - name: PyInstaller 打包
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location packaging
+          try {
+            python -m PyInstaller lolhex.spec --clean --noconfirm --distpath ..\build\dist --workpath ..\build\work
+            if ($LASTEXITCODE) { throw 'PyInstaller 打包失败' }
+          } finally { Pop-Location }
+      - name: GUI 与 OCR 自检
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $report = Join-Path (Get-Location) 'build\gui-smoke.json'
+          $exe = Join-Path (Get-Location) 'build\dist\AramHex\AramHex.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList @('--self-test-gui', ('"' + $report + '"')) -WindowStyle Hidden -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw '自检超时' }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $report)) { throw 'GUI 自检失败' }
+          $gui = Get-Content -Raw -Encoding UTF8 -LiteralPath $report | ConvertFrom-Json
+          if (-not $gui.success -or -not $gui.ocr_ok) { throw "自检未通过: $($gui | ConvertTo-Json -Compress)" }
+          Write-Host "自检通过: Qt $($gui.qt), OCR=$($gui.ocr_text)"
+      - name: 打包便携版 ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = (python -c "import lolhex; print(lolhex.__version__)").Trim()
+          $stage = Join-Path (Get-Location) "build\stage\HaidouHelper-Archmage-$ver"
+          $out = Join-Path (Get-Location) 'build\release'
+          New-Item -ItemType Directory -Force -Path $stage, $out | Out-Null
+          Copy-Item -Path 'build\dist\AramHex\*' -Destination $stage -Recurse -Force
+          Set-Content -LiteralPath (Join-Path $stage 'portable.txt') -Encoding utf8 -Value @'
+          这是便携版：配置、日志和下载的数据都放在本目录的 userdata 文件夹里，不写系统目录。
+          删除整个文件夹即可卸载。
+          https://github.com/Tang121337/haidou-helper-archmage/releases
+          '@
+          Copy-Item -LiteralPath 'LICENSE' -Destination $stage
+          Copy-Item -LiteralPath 'NOTICE.md' -Destination $stage
+          $zipName = "HaidouHelper-Archmage-Portable-$ver.zip"
+          $zipPath = Join-Path $out $zipName
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zipPath, [IO.Compression.CompressionLevel]::Optimal, $true)
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS-archmage.txt') -Encoding ascii -Value "$hash  $zipName"
+          Get-Item -LiteralPath $zipPath | Format-Table Name, @{N='MB';E={[math]::Round($_.Length/1MB,2)}}
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable-zip
+          path: build/release/
+          retention-days: 7
