@@ -1,4 +1,4 @@
-"""自定义英雄配装模块测试（涵盖全部 49 位英雄）。"""
+"""自定义英雄配装模块测试（涵盖全部 51 位英雄）。"""
 
 import json
 from pathlib import Path
@@ -84,7 +84,7 @@ class _NoIcons:
 
 
 def test_all_custom_builds_ids_valid():
-    assert len(custom_builds.CUSTOM_BUILDS) == 49
+    assert len(custom_builds.CUSTOM_BUILDS) == 51
     pub = Path(r"C:\Users\tangmumu\AppData\Roaming\AramHex\data\public")
     if (pub / "heroes.json").is_file():
         heroes = json.loads((pub / "heroes.json").read_text(encoding="utf-8"))
@@ -175,6 +175,26 @@ def test_zaahen_custom_build_and_render(tmp_path):
     compact = "\n".join(buildview.custom_builds_lines(p, _NoIcons(), size=20, compact=True))
     assert "以小东装备推荐" in compact and "第57期（公式战士流）" in compact and "挺进破坏者" in compact and "霸王血铠" in compact
     assert "推荐海克斯" not in compact
+
+
+def test_latest_yxd_episodes_ep58_ep59_ep25():
+    asol = custom_builds.get_builds("136")
+    assert [cb["label"] for cb in asol] == [
+        "以小冬 · 第58期（常规半肉流）",
+        "以小冬 · 第58期（低压清线流）",
+    ]
+    assert asol[0]["rows"][1] == ("前三件固定", ["3116", "6653", "8010"], " → ")
+
+    skarner = custom_builds.get_builds("72")
+    assert len(skarner) == 1
+    assert skarner[0]["label"] == "以小冬 · 第59期（面具半肉公式流）"
+    assert skarner[0]["rows"][0] == ("出门装（常规/无CD卡）", ["3177", "1052"], " + ")
+    assert skarner[0]["augments"] == ["2123", "1004", "1388", "1013", "1029", "3088"]
+
+    lillia = custom_builds.get_builds("876")
+    assert len(lillia) == 1
+    assert lillia[0]["label"] == "以小冬 · 第25期（面具放血发育流）"
+    assert lillia[0]["rows"][1] == ("核心（鞋按阵容）", ["6653", "8010"], " → ")
 
 
 def test_custom_builds_html_escaping():
