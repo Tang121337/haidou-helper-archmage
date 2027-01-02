@@ -1,4 +1,4 @@
-"""自定义英雄配装模块测试（涵盖全部 51 位英雄）。"""
+"""自定义英雄配装模块测试（涵盖全部 61 位英雄）。"""
 
 import json
 from pathlib import Path
@@ -84,7 +84,7 @@ class _NoIcons:
 
 
 def test_all_custom_builds_ids_valid():
-    assert len(custom_builds.CUSTOM_BUILDS) == 51
+    assert len(custom_builds.CUSTOM_BUILDS) == 61
     pub = Path(r"C:\Users\tangmumu\AppData\Roaming\AramHex\data\public")
     if (pub / "heroes.json").is_file():
         heroes = json.loads((pub / "heroes.json").read_text(encoding="utf-8"))
@@ -195,6 +195,21 @@ def test_latest_yxd_episodes_ep58_ep59_ep25():
     assert len(lillia) == 1
     assert lillia[0]["label"] == "以小冬 · 第25期（面具放血发育流）"
     assert lillia[0]["rows"][1] == ("核心（鞋按阵容）", ["6653", "8010"], " → ")
+
+    shyvana = custom_builds.get_builds("102")
+    assert len(shyvana) == 1
+    assert shyvana[0]["label"] == "以小冬 · 异食癖第2期（AP喷火流）"
+    assert shyvana[0]["rows"][0] == ("出门装（勿省守护者）", ["3177", "1052"], " + ")
+    assert shyvana[0]["rows"][1] == ("前三件固定", ["6653", "4645", "2510"], " → ")
+    assert shyvana[0]["augments"] == ["1349", "2123", "1388", "1029", "1068", "2100", "3055", "1333", "3121"]
+
+
+def test_remaining_11_episodes_loaded():
+    for hid in ("22", "39", "81", "96", "103", "121", "142", "164", "235", "517", "804"):
+        assert custom_builds.get_builds(hid), f"missing {hid}"
+    assert custom_builds.get_builds("121")[1]["rows"][1][1][1] == "6699"  # 电震涡流剑（三轮刃）
+    assert custom_builds.get_builds("81")[0]["rows"][2][1] == ["3036", "6694"]  # 赛瑞尔达的怨恨（冰刀）
+    assert custom_builds.get_builds("517")[0]["rows"][1][1] == ["3508", "123430", "6333"]  # 毁坏仪式（盾书）
 
 
 def test_custom_builds_html_escaping():

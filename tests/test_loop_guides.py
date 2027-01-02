@@ -329,11 +329,19 @@ def test_overlay_separates_archmage_tab(tmp_path, monkeypatch):
     monkeypatch.setattr(panel, "give_back_focus", lambda: None)
     try:
         panel.expanded = True
-        # 艾希（22）：仅大法师（无以小东）
-        engine.set_hero("22")
+        # 布里茨（53）：仅大法师（无以小东）
+        engine.set_hero("53")
         panel.update_from(engine.snapshot())
         assert not panel.tab_bar.isHidden()
         assert panel.btn_tab_yxd.isHidden()
+        assert not panel.btn_tab_archmage.isHidden()
+        assert not panel.loop_lock_btn.isHidden()
+
+        # 艾希（22）：同时有以小东与大法师
+        engine.set_hero("22")
+        panel.update_from(engine.snapshot())
+        assert not panel.tab_bar.isHidden()
+        assert not panel.btn_tab_yxd.isHidden()
         assert not panel.btn_tab_archmage.isHidden()
         assert not panel.loop_lock_btn.isHidden()
         assert "核心三件" in panel.info.text()
